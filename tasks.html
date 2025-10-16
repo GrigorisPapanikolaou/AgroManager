@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Εργασίες - Dashboard</title>
+  <style>
+    /* reuse similar styles */
+    :root{--bg:#f7fafc;--card:#fff;--muted:#6b7280;--accent:#2563eb}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;background:var(--bg);color:#111;margin:0;padding:20px}
+    .container{max-width:980px;margin:0 auto}
+    h1{font-size:1.4rem;margin:0 0 12px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .box{background:var(--card);padding:12px;border-radius:8px;box-shadow:0 1px 4px rgba(2,6,23,.06)}
+    .small{font-size:0.9rem;color:var(--muted)}
+    .inline{display:flex;gap:8px;flex-wrap:wrap}
+    input,select,button,textarea{padding:8px;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #e6e7ea;text-align:left}
+    thead th{background:#f3f4f6}
+    .icon-btn{background:transparent;border:0;cursor:pointer;font-size:18px;display:inline-flex;align-items:center;justify-content:center;padding:6px;border-radius:6px}
+    .icon-btn:hover{background:#f3f4f6}
+    .modal-overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,.45);z-index:50;opacity:1}
+    .modal{width:480px;background:var(--card);padding:18px;border-radius:10px;position:relative;box-shadow:0 10px 30px rgba(2,6,23,.2);transform-origin:center;transition:all .18s}
+    .modal.hidden{opacity:0;transform:scale(.95)}
+    .close-btn{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+    .close-btn span{font-weight:700;font-size:18px;color:#111}
+    .close-btn:hover{background:#ef4444}
+    .close-btn:hover span{color:#fff}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1>Εργασίες</h1>
+        <div class="small">Καταχώρηση εργασιών ανά αγροτεμάχιο</div>
+      </div>
+      <div class="box small" id="weatherBox" style="min-width:260px;">
+        <div id="dateTime">--</div>
+        <div id="weather" class="small muted">--</div>
+      </div>
+    </div>
+
+    <div class="box" style="margin-bottom:12px">
+      <div class="inline">
+        <select id="selectField"><option value="">Select Field</option></select>
+        <input id="taskDate" type="date" />
+        <select id="taskType"></select>
+        <input id="taskNotes" placeholder="Notes (optional)" />
+        <button id="addTaskBtn" style="background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:6px">Add</button>
+        <button id="addNewTypeBtn" title="Add new task type" class="icon-btn">✚</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <table id="tasksTable">
+        <thead>
+          <tr><th>Field</th><th>Date</th><th>Type</th><th>Notes</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Add Task Type Modal -->
+  <div id="typeModalOverlay" style="display:none" class="modal-overlay">
+    <div id="typeModal" class="modal hidden">
+      <button class="close-btn" id="typeModalClose"><span>×</span></button>
+      <h3>Add Task Type</h3>
+      <input id="newTypeName" placeholder="Type name" style="width:100%;margin-top:8px" />
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+        <button id="saveTypeBtn" style="background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:6px">Save</button>
+        <button id="cancelTypeBtn" style="padding:8px 12px;border-radius:6px">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task Info Modal -->
+  <div id="taskModalOverlay" style="display:none" class="modal-overlay">
+    <div id="taskModal" class="modal hidden">
+      <button class="close-btn" id="taskModalClose"><span>×</span></button>
+      <h3 id="taskModalTitle">Task Info</h3>
+      <div id="taskModalContent" class="small muted"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+        <button id="editTaskBtn" style="background:#f59e0b;color:#fff;border:0;padding:8px 12px;border-radius:6px">Edit</button>
+        <button id="closeTaskBtn" style="padding:8px 12px;border-radius:6px">Close</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const OWM_API_KEY = 'YOUR_API_KEY_HERE'; // <- βάλτε API key
+const CITY = 'Nea Malgara';
+function updateDateTime(){ document.getElementById('dateTime').textContent = new Date().toLocaleString('el-GR',{dateStyle:'full', timeStyle:'medium'}); }
+async function fetchWeather(){ if(!OWM_API_KEY||OWM_API_KEY==='YOUR_API_KEY_HERE'){ document.getElementById('weather').textContent='Weather API key missing'; return; } try{ const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(CITY)},GR&units=metric&appid=${OWM_API_KEY}`); if(!res.ok) throw new Error('fail'); const d=await res.json(); document.getElementById('weather').textContent = `${d.weather[0].description}, ${Math.round(d.main.temp)}°C`; }catch(e){ document.getElementById('weather').textContent='Weather unavailable'; } }
+updateDateTime(); setInterval(updateDateTime,1000); fetchWeather(); setInterval(fetchWeather,10*60*1000);
+
+// storage helpers
+function getData(k){ const d=localStorage.getItem(k); return d?JSON.parse(d):[]; }
+function setData(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
+
+// populate fields select
+function refreshFieldsSelect(){
+  const sel = document.getElementById('selectField');
+  sel.innerHTML = '<option value="">Select Field</option>';
+  const fields = getData('fields');
+  fields.forEach(f=> sel.insertAdjacentHTML('beforeend', `<option value="${f.id}">${f.name}</option>`));
+}
+function refreshTaskTypes(){
+  const sel = document.getElementById('taskType');
+  sel.innerHTML='';
+  const types = getData('taskTypes');
+  if(types.length===0){ sel.innerHTML='<option value="">No types</option>'; return; }
+  types.forEach(t=> sel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`));
+}
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+// tasks table
+const tasksTbody = document.querySelector('#tasksTable tbody');
+function renderTasks(){
+  const tasks = getData('tasks');
+  const fields = getData('fields');
+  tasksTbody.innerHTML='';
+  if(tasks.length===0){ tasksTbody.innerHTML='<tr><td colspan="5" class="small muted">No tasks yet</td></tr>'; return; }
+  tasks.forEach(t=>{
+    const f = fields.find(x=>x.id===t.fieldId);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(f?f.name:'-')}</td><td>${escapeHtml(t.date)}</td><td>${escapeHtml(t.type)}</td><td>${escapeHtml(t.notes||'-')}</td>
+      <td>
+        <button class="icon-btn info-task" data-id="${t.id}">ℹ️</button>
+        <button class="icon-btn del-task" data-id="${t.id}">🗑️</button>
+      </td>`;
+    tasksTbody.appendChild(tr);
+  });
+}
+
+// add new task
+document.getElementById('addTaskBtn').addEventListener('click', ()=>{
+  const fieldId = Number(document.getElementById('selectField').value);
+  const date = document.getElementById('taskDate').value;
+  const type = document.getElementById('taskType').value;
+  const notes = document.getElementById('taskNotes').value;
+  if(!fieldId || !date || !type){ alert('Please select field, date and type'); return; }
+  const tasks = getData('tasks');
+  tasks.push({ id: Date.now(), fieldId, date, type, notes });
+  setData('tasks',tasks);
+  // clear
+  document.getElementById('taskDate').value=''; document.getElementById('taskNotes').value='';
+  renderTasks();
+});
+
+// task type modal
+const typeOverlay = document.getElementById('typeModalOverlay');
+const typeModal = document.getElementById('typeModal');
+document.getElementById('addNewTypeBtn').addEventListener('click', ()=>{ typeOverlay.style.display='flex'; requestAnimationFrame(()=>typeModal.classList.remove('hidden'));});
+document.getElementById('typeModalClose').addEventListener('click', closeTypeModal);
+document.getElementById('cancelTypeBtn').addEventListener('click', closeTypeModal);
+function closeTypeModal(){ typeModal.classList.add('hidden'); setTimeout(()=>typeOverlay.style.display='none',180); }
+document.getElementById('saveTypeBtn').addEventListener('click', ()=>{
+  const name = document.getElementById('newTypeName').value.trim();
+  if(!name) return alert('Enter name');
+  const types = getData('taskTypes'); if(!types.includes(name)) types.push(name); setData('taskTypes',types);
+  document.getElementById('newTypeName').value='';
+  closeTypeModal(); refreshTaskTypes();
+});
+
+// info & delete handlers for tasks
+document.addEventListener('click', (e)=>{
+  if(e.target.matches('.info-task')) openTaskModal(Number(e.target.dataset.id));
+  if(e.target.matches('.del-task')) deleteTaskConfirmed(Number(e.target.dataset.id));
+});
+
+function openTaskModal(id){
+  const tasks = getData('tasks'); const t = tasks.find(x=>x.id===id); if(!t) return;
+  currentTask = t;
+  document.getElementById('taskModalContent').innerHTML = `
+    <p><strong>Field:</strong> ${escapeHtml(getData('fields').find(f=>f.id===t.fieldId)?.name||'-')}</p>
+    <p><strong>Date:</strong> ${escapeHtml(t.date)}</p>
+    <p><strong>Type:</strong> ${escapeHtml(t.type)}</p>
+    <p><strong>Notes:</strong> ${escapeHtml(t.notes||'-')}</p>
+  `;
+  document.getElementById('taskModalTitle').textContent='Task Info';
+  taskOverlay.style.display='flex'; requestAnimationFrame(()=>taskModal.classList.remove('hidden'));
+}
+const taskOverlay = document.getElementById('taskModalOverlay');
+const taskModal = document.getElementById('taskModal');
+let currentTask = null;
+
+document.getElementById('taskModalClose').addEventListener('click', closeTaskModal);
+document.getElementById('closeTaskBtn').addEventListener('click', closeTaskModal);
+function closeTaskModal(){ taskModal.classList.add('hidden'); setTimeout(()=>taskOverlay.style.display='none',180); }
+
+// Edit task
+document.getElementById('editTaskBtn').addEventListener('click', ()=>{
+  if(!currentTask) return;
+  taskModal.classList.add('hidden');
+  setTimeout(()=> {
+    // show editing modal content
+    taskModal.classList.remove('hidden');
+    taskOverlay.style.display='flex';
+    taskModal.querySelector('#taskModalTitle').textContent='Edit Task';
+    taskModal.querySelector('#taskModalContent').innerHTML = `
+      <label>Date</label><input id="editTaskDate" type="date" value="${escapeHtml(currentTask.date)}" style="width:100%;margin-top:6px" />
+      <label>Type</label><input id="editTaskType" value="${escapeHtml(currentTask.type)}" style="width:100%;margin-top:6px" />
+      <label>Notes</label><textarea id="editTaskNotes" style="width:100%;margin-top:6px">${escapeHtml(currentTask.notes||'')}</textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">
+        <button id="saveTaskEdit" style="background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:6px">Save</button>
+        <button id="cancelTaskEdit" style="padding:8px 12px;border-radius:6px">Cancel</button>
+      </div>
+    `;
+    document.getElementById('saveTaskEdit').onclick = ()=>{
+      const tasks = getData('tasks');
+      const idx = tasks.findIndex(x=>x.id===currentTask.id);
+      tasks[idx].date = document.getElementById('editTaskDate').value;
+      tasks[idx].type = document.getElementById('editTaskType').value;
+      tasks[idx].notes = document.getElementById('editTaskNotes').value;
+      setData('tasks',tasks);
+      currentTask = tasks[idx];
+      closeTaskModal();
+      renderTasks();
+    };
+    document.getElementById('cancelTaskEdit').onclick = ()=> openTaskModal(currentTask.id);
+  },200);
+});
+
+// delete task
+function deleteTaskConfirmed(id){
+  if(!confirm('ειστε σιγουροι οτι θελετε να διαγραψετε την εργασια αυτη?')) return;
+  let tasks = getData('tasks'); tasks = tasks.filter(t=>t.id!==id); setData('tasks',tasks); renderTasks();
+}
+
+// init
+refreshFieldsSelect(); refreshTaskTypes(); renderTasks();
+
+// also update selects on fields change
+window.addEventListener('storage', ()=>{ refreshFieldsSelect(); renderTasks(); refreshTaskTypes(); });
+</script>
+</body>
+</html>

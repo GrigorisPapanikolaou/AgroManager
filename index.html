@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>AgroManager</title>
+  <!-- Tailwind Play CDN (for quick demo). For production build use tailwind compile. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Small extra styles for close X like Chrome */
+    .close-x {
+      width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:6px;font-weight:700;font-size:18px;color:#111;transition:all .15s;cursor:pointer;
+    }
+    .close-x:hover{background:#ef4444;color:#fff}
+    /* modal backdrop fade */
+    .modal-backdrop { background: rgba(2,6,23,0.45); }
+    /* red delete button */
+    .btn-delete { background-color:#dc2626; color:white }
+    .btn-delete:hover { background-color:#991b1b }
+    /* business look header */
+    .brand { font-weight:700; color:#0f172a }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+  <div id="app" class="max-w-6xl mx-auto p-6">
+
+    <!-- TOP BAR -->
+    <header class="flex items-center justify-between gap-4 mb-6">
+      <div class="flex items-center gap-4">
+        <!-- Language toggle left -->
+        <button id="langToggle" class="flex items-center gap-2 px-3 py-2 rounded border border-slate-200 shadow-sm bg-white">
+          <span id="flag">🇬🇧</span>
+          <span id="langLabel" class="text-sm font-medium">EN</span>
+        </button>
+
+        <div class="ml-2">
+          <div class="brand text-2xl">AgroManager</div>
+          <div id="tagline" class="text-sm text-slate-500">Fields & Tasks Management</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div id="dateTime" class="text-sm text-slate-600 text-right">—</div>
+        <div id="weatherBox" class="bg-white p-3 rounded shadow-sm flex items-center gap-3">
+          <div id="weatherIcon" class="text-2xl">☀️</div>
+          <div class="text-sm">
+            <div id="weatherDesc">—</div>
+            <div id="weatherTemp" class="text-xs text-slate-500">—</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- NAV -->
+    <nav class="bg-white rounded shadow-sm mb-6">
+      <div class="flex">
+        <button id="navFields" class="nav-btn px-4 py-3 flex-1 text-left">Fields</button>
+        <button id="navTasks" class="nav-btn px-4 py-3 flex-1 text-left">Tasks</button>
+        <div class="ml-auto p-3 flex items-center gap-2">
+          <button id="exportBtn" class="px-3 py-2 rounded border text-sm bg-emerald-600 text-white">Export JSON</button>
+          <input type="file" id="importFile" class="hidden" accept="application/json">
+          <button id="importBtn" class="px-3 py-2 rounded border bg-white text-sm">Import JSON</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- PAGES -->
+    <main>
+      <!-- FIELDS PAGE -->
+      <section id="pageFields" class="page">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          <div class="lg:col-span-2 bg-white p-4 rounded shadow-sm">
+            <h3 class="font-semibold mb-3" id="fieldsTitle">Add Field</h3>
+            <form id="fieldForm" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label class="block text-sm text-slate-600" id="lblFieldName">Field Name</label>
+                <input id="fieldName" class="mt-1 w-full border rounded px-3 py-2" placeholder="">
+              </div>
+              <div>
+                <label class="block text-sm text-slate-600" id="lblFieldSize">Size (ha)</label>
+                <input id="fieldSize" type="number" class="mt-1 w-full border rounded px-3 py-2" placeholder="">
+              </div>
+              <div>
+                <label class="block text-sm text-slate-600" id="lblCropType">Crop Type</label>
+                <input id="fieldCrop" class="mt-1 w-full border rounded px-3 py-2" placeholder="">
+              </div>
+              <div class="sm:col-span-3 flex gap-2">
+                <button id="addFieldBtn" class="btn-primary px-4 py-2 rounded bg-sky-600 text-white">Add Field</button>
+                <button id="clearFieldsBtn" type="button" class="px-4 py-2 rounded border bg-white">Clear All</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white p-4 rounded shadow-sm">
+            <h3 class="font-semibold mb-3" id="fieldsSummaryTitle">Summary</h3>
+            <div id="fieldsCount" class="text-slate-600">0 fields</div>
+            <div id="smallHint" class="text-xs text-slate-400 mt-2">Click info to view/edit — delete removes related tasks.</div>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded shadow-sm">
+          <h4 class="font-semibold mb-3" id="fieldsTableTitle">Fields</h4>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left">
+              <thead class="bg-slate-100">
+                <tr>
+                  <th class="p-3 text-sm text-slate-600">Name</th>
+                  <th class="p-3 text-sm text-slate-600">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fieldsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TASKS PAGE -->
+      <section id="pageTasks" class="page hidden">
+        <div class="bg-white p-4 rounded shadow-sm mb-6">
+          <h3 class="font-semibold mb-3" id="tasksTitle">Add Task</h3>
+          <form id="taskForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-sm text-slate-600" id="lblSelectField">Field</label>
+              <select id="taskField" class="mt-1 w-full border rounded px-3 py-2"></select>
+            </div>
+            <div>
+              <label class="block text-sm text-slate-600" id="lblTaskType">Task Type</label>
+              <select id="taskType" class="mt-1 w-full border rounded px-3 py-2"></select>
+            </div>
+            <div>
+              <label class="block text-sm text-slate-600" id="lblTaskDate">Date</label>
+              <input id="taskDate" type="date" class="mt-1 w-full border rounded px-3 py-2"/>
+            </div>
+            <div>
+              <label class="block text-sm text-slate-600" id="lblNotes">Notes</label>
+              <input id="taskNotes" class="mt-1 w-full border rounded px-3 py-2" placeholder="optional"/>
+            </div>
+            <div class="sm:col-span-4 flex gap-2">
+              <button id="addTaskBtn" class="btn-primary px-4 py-2 rounded bg-sky-600 text-white">Add Task</button>
+              <button id="newTypeBtn" type="button" class="px-4 py-2 rounded border">+ New Task Type</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-white p-4 rounded shadow-sm">
+          <h4 class="font-semibold mb-3" id="tasksTableTitle">Tasks</h4>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left">
+              <thead class="bg-slate-100">
+                <tr>
+                  <th class="p-3 text-sm text-slate-600">Field</th>
+                  <th class="p-3 text-sm text-slate-600">Type</th>
+                  <th class="p-3 text-sm text-slate-600">Date</th>
+                  <th class="p-3 text-sm text-slate-600">Notes</th>
+                  <th class="p-3 text-sm text-slate-600">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tasksTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MODALS -->
+
+    <!-- Field Info Modal -->
+    <div id="fieldModal" class="fixed inset-0 hidden items-center justify-center modal-backdrop z-50">
+      <div class="bg-white rounded-lg w-11/12 md:w-96 p-5 relative transform transition-transform">
+        <div class="absolute top-3 right-3 close-x" id="fieldModalX">×</div>
+        <h3 id="fieldModalTitle" class="font-semibold mb-3">Field Info</h3>
+        <div id="fieldModalContent" class="text-sm text-slate-700 space-y-2"></div>
+        <div class="mt-4 flex justify-end gap-2">
+          <button id="fieldEditBtn" class="px-3 py-2 rounded bg-amber-500 text-white">Edit</button>
+          <button id="fieldCloseBtn" class="px-3 py-2 rounded border">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task Info Modal -->
+    <div id="taskModal" class="fixed inset-0 hidden items-center justify-center modal-backdrop z-50">
+      <div class="bg-white rounded-lg w-11/12 md:w-96 p-5 relative transform transition-transform">
+        <div class="absolute top-3 right-3 close-x" id="taskModalX">×</div>
+        <h3 id="taskModalTitle" class="font-semibold mb-3">Task Info</h3>
+        <div id="taskModalContent" class="text-sm text-slate-700 space-y-2"></div>
+        <div class="mt-4 flex justify-end gap-2">
+          <button id="taskEditBtn" class="px-3 py-2 rounded bg-amber-500 text-white">Edit</button>
+          <button id="taskCloseBtn" class="px-3 py-2 rounded border">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- New Task Type Modal -->
+    <div id="typeModal" class="fixed inset-0 hidden items-center justify-center modal-backdrop z-50">
+      <div class="bg-white rounded-lg w-11/12 md:w-80 p-5 relative transform transition-transform">
+        <div class="absolute top-3 right-3 close-x" id="typeModalX">×</div>
+        <h3 class="font-semibold mb-3">Add Task Type</h3>
+        <input id="newTypeInput" class="w-full border rounded px-3 py-2" placeholder="">
+        <div class="mt-4 flex justify-end gap-2">
+          <button id="saveTypeBtn" class="px-3 py-2 rounded bg-sky-600 text-white">Save</button>
+          <button id="cancelTypeBtn" class="px-3 py-2 rounded border">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+/* ============================
+   AgroManager - Tailwind Business version
+   Features:
+   - Fields & Tasks SPA
+   - Language toggle EN/EL with flags (persisted)
+   - Weather (Open-Meteo) for Nea Malgara (lat 40.592 lon 22.733) with weathercode -> description mapping
+   - Import / Export JSON
+   - LocalStorage persistence for data + lang
+   - Modals with Chrome-like red X
+   ============================ */
+
+/* ---------- Config & Storage ---------- */
+const STORAGE_KEYS = {
+  fields: 'agro_fields',
+  tasks: 'agro_tasks',
+  types: 'agro_task_types',
+  lang: 'agro_lang',
+  lastPage: 'agro_page'
+};
+const DEFAULT_TYPES = ['Plowing','Seeding','Fertilizing','Irrigation'];
+
+// coords for Nea Malgara
+const LAT = 40.592, LON = 22.733;
+
+/* ---------- Utils ---------- */
+const $ = (id)=>document.getElementById(id);
+const t = (en,el,lang)=> lang==='el' ? el : en;
+
+function loadJSON(key, fallback){
+  try{ return JSON.parse(localStorage.getItem(key)||'null') || fallback; } catch(e){ return fallback; }
+}
+function saveJSON(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+
+/* ---------- App State ---------- */
+let fields = loadJSON(STORAGE_KEYS.fields, []);
+let tasks = loadJSON(STORAGE_KEYS.tasks, []);
+let types = loadJSON(STORAGE_KEYS.types, DEFAULT_TYPES.slice());
+let lang = localStorage.getItem(STORAGE_KEYS.lang) || 'en';
+let currentPage = localStorage.getItem(STORAGE_KEYS.lastPage) || 'fields';
+
+/* ---------- Language strings (EN / EL) ---------- */
+const STR = {
+  fields: { en: 'Fields', el: 'Αγροτεμάχια' },
+  tasks: { en: 'Tasks', el: 'Εργασίες' },
+  addField: { en: 'Add Field', el: 'Προσθήκη Αγροτεμαχίου' },
+  fieldName: { en: 'Field Name', el: 'Όνομα' },
+  fieldSize: { en: 'Size (ha)', el: 'Μέγεθος (ha)' },
+  cropType: { en: 'Crop Type', el: 'Είδος Σποράς' },
+  add: { en: 'Add', el: 'Προσθήκη' },
+  deleteConfirmField: { en: 'Are you sure you want to delete this field and all its tasks?', el: 'Είστε σίγουροι ότι θέλετε να διαγράψετε το αγροτεμάχιο και όλες τις εργασίες του;' },
+  deleteConfirmTask: { en: 'Are you sure you want to delete this task?', el: 'Είστε σίγουροι ότι θέλετε να διαγράψετε την εργασία αυτή;' },
+  export: { en: 'Export JSON', el: 'Εξαγωγή JSON' },
+  import: { en: 'Import JSON', el: 'Εισαγωγή JSON' },
+  addTask: { en: 'Add Task', el: 'Προσθήκη Εργασίας' },
+  field: { en: 'Field', el: 'Αγροτεμάχιο' },
+  type: { en: 'Type', el: 'Είδος' },
+  date: { en: 'Date', el: 'Ημερομηνία' },
+  notes: { en: 'Notes', el: 'Σημειώσεις' },
+  newType: { en: 'Add Task Type', el: 'Προσθήκη Είδους Εργασίας' },
+  edit: { en: 'Edit', el: 'Επεξεργασία' },
+  close: { en: 'Close', el: 'Κλείσιμο' },
+  searchHint: { en: 'Click info to view/edit — delete removes related tasks.', el: 'Πατήστε info για προβολή/επεξεργασία — η διαγραφή αφαιρεί και τις εργασίες.' }
+};
+
+/* ---------- Weather code mapping (Open-Meteo weathercode) ----------
+Ref: https: //open-meteo.com/en/docs
+Map small set to English/Greek desc + emoji */
+const WEATHER_MAP = {
+  0: { en:'Clear', el:'Καθαρός ουρανός', icon:'☀️' },
+  1: { en:'Mainly clear', el:'Καθαρός/μερικώς', icon:'🌤️' },
+  2: { en:'Partly cloudy', el:'Μερικώς συννεφιασμένος', icon:'⛅' },
+  3: { en:'Overcast', el:'Συννεφιασμένος', icon:'☁️' },
+  45: { en:'Fog', el:'Ομίχλη', icon:'🌫️' },
+  48: { en:'Depositing rime fog', el:'Ομίχλη με πάγο', icon:'🌫️' },
+  51: { en:'Light drizzle', el:'Ελαφρά ψιχάλα', icon:'🌧️' },
+  53: { en:'Moderate drizzle', el:'Μέτρια ψιχάλα', icon:'🌧️' },
+  55: { en:'Dense drizzle', el:'Πυκνή ψιχάλα', icon:'🌧️' },
+  61: { en:'Slight rain', el:'Ελαφριά βροχή', icon:'🌧️' },
+  63: { en:'Moderate rain', el:'Μέτρια βροχή', icon:'🌧️' },
+  65: { en:'Heavy rain', el:'Καταιγίδα', icon:'⛈️' },
+  71: { en:'Slight snow', el:'Ελαφριά χιονόπτωση', icon:'❄️' },
+  80: { en:'Rain showers', el:'Τοπικές βροχές', icon:'🌦️' },
+  95: { en:'Thunderstorm', el:'Καταιγίδα', icon:'⛈️' }
+};
+
+function weatherInfoFromCode(code){
+  return WEATHER_MAP[code] || { en:'Unknown', el:'Άγνωστο', icon:'🌈' };
+}
+
+/* ---------- DOM refs ---------- */
+const refs = {
+  navFields: $('navFields'), navTasks: $('navTasks'),
+  pageFields: $('pageFields'), pageTasks: $('pageTasks'),
+  fieldForm: $('fieldForm'), fieldName: $('fieldName'), fieldSize: $('fieldSize'), fieldCrop: $('fieldCrop'),
+  fieldsTbody: $('fieldsTbody'), fieldsCount: $('fieldsCount'),
+  taskForm: $('taskForm'), taskField: $('taskField'), taskType: $('taskType'), taskDate: $('taskDate'), taskNotes: $('taskNotes'),
+  tasksTbody: $('tasksTbody'),
+  exportBtn: $('exportBtn'), importBtn: $('importBtn'), importFile: $('importFile'),
+  langToggle: $('langToggle'), flag: $('flag'), langLabel: $('langLabel'),
+  dateTime: $('dateTime'), weatherDesc: $('weatherDesc'), weatherTemp: $('weatherTemp'), weatherIcon: $('weatherIcon'),
+  smallHint: $('smallHint'),
+  // modals
+  fieldModal: $('fieldModal'), fieldModalX: $('fieldModalX'), fieldModalContent: $('fieldModalContent'),
+  fieldCloseBtn: $('fieldCloseBtn'), fieldEditBtn: $('fieldEditBtn'),
+  taskModal: $('taskModal'), taskModalX: $('taskModalX'), taskModalContent: $('taskModalContent'),
+  taskCloseBtn: $('taskCloseBtn'), taskEditBtn: $('taskEditBtn'),
+  typeModal: $('typeModal'), typeModalX: $('typeModalX'), newTypeInput: $('newTypeInput'),
+  saveTypeBtn: $('saveTypeBtn'), cancelTypeBtn: $('cancelTypeBtn')
+};
+
+/* ---------- Language handling ---------- */
+function applyLang(){
+  // flags & label
+  refs.flag.textContent = (lang==='el' ? '🇬🇷' : '🇬🇧');
+  refs.langLabel.textContent = (lang==='el' ? 'ΕΛ' : 'EN');
+  // nav
+  refs.navFields.textContent = t(STR.fields.en, STR.fields.el, lang);
+  refs.navTasks.textContent = t(STR.tasks.en, STR.tasks.el, lang);
+  // form labels / buttons
+  $('fieldsTitle').textContent = t(STR.addField.en, STR.addField.el, lang);
+  $('lblFieldName').textContent = t(STR.fieldName.en, STR.fieldName.el, lang);
+  $('lblFieldSize').textContent = t(STR.fieldSize.en, STR.fieldSize.el, lang);
+  $('lblCropType').textContent = t(STR.cropType.en, STR.cropType.el, lang);
+  $('addFieldBtn').textContent = t(STR.add.en, STR.add.el, lang) + ' Field';
+  $('fieldsSummaryTitle').textContent = t(STR.fields.en, STR.fields.el, lang) + ' Summary';
+  $('smallHint').textContent = t(STR.searchHint.en, STR.searchHint.el, lang);
+
+  $('tasksTitle').textContent = t(STR.addTask.en, STR.addTask.el, lang);
+  $('lblSelectField').textContent = t(STR.field.en, STR.field.el, lang);
+  $('lblTaskType').textContent = t(STR.type.en, STR.type.el, lang);
+  $('lblTaskDate').textContent = t(STR.date.en, STR.date.el, lang);
+  $('lblNotes').textContent = t(STR.notes.en, STR.notes.el, lang);
+  $('addTaskBtn').textContent = t(STR.add.en, STR.add.el, lang) + ' Task';
+  $('newTypeBtn').textContent = '+ ' + t(STR.newType.en, STR.newType.el, lang);
+
+  $('exportBtn').textContent = t(STR.export.en, STR.export.el, lang);
+  $('importBtn').textContent = t(STR.import.en, STR.import.el, lang);
+
+  $('fieldsTableTitle').textContent = t(STR.fields.en, STR.fields.el, lang);
+  $('tasksTableTitle').textContent = t(STR.tasks.en, STR.tasks.el, lang);
+  // modal buttons
+  refs.fieldEditBtn.textContent = t(STR.edit.en, STR.edit.el, lang);
+  refs.fieldCloseBtn.textContent = t(STR.close.en, STR.close.el, lang);
+  refs.taskEditBtn.textContent = t(STR.edit.en, STR.edit.el, lang);
+  refs.taskCloseBtn.textContent = t(STR.close.en, STR.close.el, lang);
+  refs.saveTypeBtn.textContent = t(STR.add.en, STR.add.el, lang);
+  refs.cancelTypeBtn.textContent = t(STR.close.en, STR.close.el, lang);
+}
+refs.langToggle.addEventListener('click', ()=>{
+  lang = (lang==='en' ? 'el' : 'en');
+  localStorage.setItem(STORAGE_KEYS.lang, lang);
+  applyLang();
+  renderAll();
+});
+
+/* ---------- Routing ---------- */
+function showPage(page){
+  currentPage = page;
+  localStorage.setItem(STORAGE_KEYS.lastPage, page);
+  if(page==='fields'){
+    refs.pageFields?.classList.remove('hidden');
+    refs.pageTasks?.classList.add('hidden');
+    refs.navFields.classList.add('bg-slate-100');
+    refs.navTasks.classList.remove('bg-slate-100');
+  }else{
+    refs.pageFields?.classList.add('hidden');
+    refs.pageTasks?.classList.remove('hidden');
+    refs.navTasks.classList.add('bg-slate-100');
+    refs.navFields.classList.remove('bg-slate-100');
+  }
+}
+refs.navFields.addEventListener('click', ()=> showPage('fields'));
+refs.navTasks.addEventListener('click', ()=> showPage('tasks'));
+
+/* ---------- Renderers ---------- */
+function renderFields(){
+  refs.fieldsTbody.innerHTML = '';
+  if(fields.length===0){
+    refs.fieldsTbody.innerHTML = `<tr><td class="p-3 text-sm text-slate-500" colspan="2">${t('No fields yet','Δεν υπάρχουν αγροτεμάχια',lang)}</td></tr>`;
+    refs.fieldsCount.textContent = t('0 fields','0 αγροτεμάχια',lang);
+    return;
+  }
+  for(let i=0;i<fields.length;i++){
+    const f = fields[i];
+    const tr = document.createElement('tr');
+    tr.className = 'border-b';
+    tr.innerHTML = `
+      <td class="p-3">${escapeHtml(f.name)}</td>
+      <td class="p-3">
+        <div class="flex items-center gap-2">
+          <button class="text-sky-600 hover:underline info-btn" data-index="${i}">ℹ️</button>
+          <button class="btn-delete px-3 py-1 rounded del-field" data-index="${i}">🗑️</button>
+        </div>
+      </td>
+    `;
+    refs.fieldsTbody.appendChild(tr);
+  }
+  refs.fieldsCount.textContent = t(`${fields.length} fields`, `${fields.length} αγροτεμάχια`, lang);
+}
+
+function renderTaskSelectors(){
+  // field select for tasks
+  refs.taskField.innerHTML = `<option value="">${t('Select field','Επιλέξτε αγροτεμάχιο',lang)}</option>`;
+  fields.forEach(f => {
+    const opt = document.createElement('option');
+    opt.value = f.id;
+    opt.textContent = f.name;
+    refs.taskField.appendChild(opt);
+  });
+  // types
+  refs.taskType.innerHTML = '';
+  types.forEach(tt => {
+    const opt = document.createElement('option');
+    opt.value = tt; opt.textContent = tt;
+    refs.taskType.appendChild(opt);
+  });
+}
+
+function renderTasks(){
+  refs.tasksTbody.innerHTML = '';
+  if(tasks.length===0){
+    refs.tasksTbody.innerHTML = `<tr><td class="p-3 text-sm text-slate-500" colspan="5">${t('No tasks yet','Δεν υπάρχουν εργασίες',lang)}</td></tr>`;
+    return;
+  }
+  for(let i=0;i<tasks.length;i++){
+    const tk = tasks[i];
+    const field = fields.find(f => f.id === tk.fieldId);
+    const tr = document.createElement('tr');
+    tr.className = 'border-b';
+    tr.innerHTML = `
+      <td class="p-3">${escapeHtml(field?.name || t('Deleted','Διαγραμμένο',lang))}</td>
+      <td class="p-3">${escapeHtml(tk.type)}</td>
+      <td class="p-3">${escapeHtml(tk.date)}</td>
+      <td class="p-3">${escapeHtml(tk.notes || '-')}</td>
+      <td class="p-3">
+        <div class="flex items-center gap-2">
+          <button class="text-sky-600 hover:underline info-task" data-index="${i}">ℹ️</button>
+          <button class="btn-delete px-3 py-1 rounded del-task" data-index="${i}">🗑️</button>
+        </div>
+      </td>
+    `;
+    refs.tasksTbody.appendChild(tr);
+  }
+}
+
+function renderAll(){
+  applyLang();
+  renderFields();
+  renderTaskSelectors();
+  renderTasks();
+}
+
+/* ---------- Form Actions ---------- */
+// add field
+$('addFieldBtn').addEventListener('click', (e)=>{
+  e.preventDefault();
+  const name = $('fieldName').value.trim();
+  if(!name) { alert(t('Please enter field name','Παρακαλώ εισάγετε όνομα',lang)); return; }
+  const size = $('fieldSize').value;
+  const crop = $('fieldCrop').value;
+  fields.push({ id: Date.now(), name, size, crop, createdAt: new Date().toISOString() });
+  saveJSON(STORAGE_KEYS.fields, fields);
+  $('fieldName').value=''; $('fieldSize').value=''; $('fieldCrop').value='';
+  renderAll();
+});
+
+// clear all (danger)
+$('clearFieldsBtn').addEventListener('click', ()=>{
+  if(!confirm(t('Clear ALL fields and tasks?','Θέλετε να διαγράψετε ΟΛΑ τα αγροτεμάχια και εργασίες;',lang))) return;
+  fields=[]; tasks=[]; types=DEFAULT_TYPES.slice();
+  saveJSON(STORAGE_KEYS.fields,fields); saveJSON(STORAGE_KEYS.tasks,tasks); saveJSON(STORAGE_KEYS.types,types);
+  renderAll();
+});
+
+// add task
+$('addTaskBtn').addEventListener('click', (e)=>{
+  e.preventDefault();
+  const fieldId = Number($('taskField').value);
+  const type = $('taskType').value;
+  const date = $('taskDate').value;
+  const notes = $('taskNotes').value;
+  if(!fieldId || !type || !date){
+    alert(t('Select field, type and date','Επιλέξτε αγροτεμάχιο, είδος και ημερομηνία',lang)); return;
+  }
+  tasks.push({ id: Date.now(), fieldId, type, date, notes });
+  saveJSON(STORAGE_KEYS.tasks,tasks);
+  $('taskDate').value=''; $('taskNotes').value='';
+  renderAll();
+});
+
+/* ---------- Click handlers for dynamic buttons (info / delete) ---------- */
+document.addEventListener('click', (ev)=>{
+  // field info
+  if(ev.target.matches('.info-btn')) {
+    const idx = Number(ev.target.dataset.index);
+    openFieldModal(idx);
+  }
+  // delete field
+  if(ev.target.matches('.del-field')) {
+    const idx = Number(ev.target.dataset.index);
+    const confirmMsg = t(STR.deleteConfirmField.en, STR.deleteConfirmField.el, lang);
+    if(!confirm(confirmMsg)) return;
+    const fieldId = fields[idx].id;
+    fields.splice(idx,1);
+    tasks = tasks.filter(tt => tt.fieldId !== fieldId);
+    saveJSON(STORAGE_KEYS.fields,fields); saveJSON(STORAGE_KEYS.tasks,tasks);
+    renderAll();
+  }
+  // task info
+  if(ev.target.matches('.info-task')){
+    const idx = Number(ev.target.dataset.index);
+    openTaskModal(idx);
+  }
+  // delete task
+  if(ev.target.matches('.del-task')){
+    const idx = Number(ev.target.dataset.index);
+    const confirmMsg = t(STR.deleteConfirmTask.en, STR.deleteConfirmTask.el, lang);
+    if(!confirm(confirmMsg)) return;
+    tasks.splice(idx,1);
+    saveJSON(STORAGE_KEYS.tasks,tasks);
+    renderAll();
+  }
+});
+
+/* ---------- Modals: Field ---------- */
+let activeFieldIndex = null;
+function openFieldModal(idx){
+  activeFieldIndex = idx;
+  const f = fields[idx];
+  refs.fieldModalContent.innerHTML = `
+    <div><strong>${t('Name','Όνομα',lang)}:</strong> ${escapeHtml(f.name)}</div>
+    <div><strong>${t('Size','Μέγεθος',lang)}:</strong> ${escapeHtml(f.size||'-')}</div>
+    <div><strong>${t('Crop Type','Είδος Σποράς',lang)}:</strong> ${escapeHtml(f.crop||'-')}</div>
+    <div class="text-xs text-slate-400">${t('Created','Δημιουργήθηκε',lang)}: ${new Date(f.createdAt).toLocaleString(lang==='el'?'el-GR':'en-US')}</div>
+  `;
+  refs.fieldModal.classList.remove('hidden');
+}
+// close field modal
+refs.fieldModalX.addEventListener('click', closeFieldModal);
+refs.fieldCloseBtn.addEventListener('click', closeFieldModal);
+function closeFieldModal(){ refs.fieldModal.classList.add('hidden'); activeFieldIndex = null; }
+// edit field
+refs.fieldEditBtn.addEventListener('click', ()=>{
+  if(activeFieldIndex===null) return;
+  const f = fields[activeFieldIndex];
+  const newName = prompt(t('Edit name', 'Επεξεργασία ονόματος', lang), f.name) || f.name;
+  const newSize = prompt(t('Edit size', 'Επεξεργασία μεγέθους', lang), f.size) || f.size;
+  const newCrop = prompt(t('Edit crop', 'Επεξεργασία σποράς', lang), f.crop) || f.crop;
+  f.name = newName; f.size = newSize; f.crop = newCrop;
+  saveJSON(STORAGE_KEYS.fields,fields);
+  renderAll();
+  closeFieldModal();
+});
+
+/* ---------- Modals: Task ---------- */
+let activeTaskIndex = null;
+function openTaskModal(idx){
+  activeTaskIndex = idx;
+  const tk = tasks[idx];
+  const fld = fields.find(f=>f.id===tk.fieldId);
+  refs.taskModalContent.innerHTML = `
+    <div><strong>${t('Field','Αγροτεμάχιο',lang)}:</strong> ${escapeHtml(fld?.name||'-')}</div>
+    <div><strong>${t('Type','Είδος',lang)}:</strong> ${escapeHtml(tk.type)}</div>
+    <div><strong>${t('Date','Ημερομηνία',lang)}:</strong> ${escapeHtml(tk.date)}</div>
+    <div><strong>${t('Notes','Σημειώσεις',lang)}:</strong> ${escapeHtml(tk.notes||'-')}</div>
+  `;
+  refs.taskModal.classList.remove('hidden');
+}
+refs.taskModalX.addEventListener('click', closeTaskModal);
+refs.taskCloseBtn.addEventListener('click', closeTaskModal);
+function closeTaskModal(){ refs.taskModal.classList.add('hidden'); activeTaskIndex=null; }
+// edit task
+refs.taskEditBtn.addEventListener('click', ()=>{
+  if(activeTaskIndex===null) return;
+  const tk = tasks[activeTaskIndex];
+  const newDate = prompt(t('Edit date','Επεξεργασία ημερομηνίας',lang), tk.date) || tk.date;
+  const newType = prompt(t('Edit type','Επεξεργασία είδους',lang), tk.type) || tk.type;
+  const newNotes = prompt(t('Edit notes','Επεξεργασία σημειώσεων',lang), tk.notes) || tk.notes;
+  tk.date = newDate; tk.type = newType; tk.notes = newNotes;
+  saveJSON(STORAGE_KEYS.tasks,tasks); renderAll(); closeTaskModal();
+});
+
+/* ---------- Task Type Modal ---------- */
+$('newTypeBtn').addEventListener('click', ()=>{
+  refs.typeModal.classList.remove('hidden');
+  refs.newTypeInput.value = '';
+});
+refs.typeModalX.addEventListener('click', ()=> refs.typeModal.classList.add('hidden'));
+refs.cancelTypeBtn.addEventListener('click', ()=> refs.typeModal.classList.add('hidden'));
+refs.saveTypeBtn.addEventListener('click', ()=>{
+  const val = refs.newTypeInput.value.trim();
+  if(!val) return alert(t('Enter type name','Εισάγετε όνομα είδους',lang));
+  if(!types.includes(val)) types.push(val);
+  saveJSON(STORAGE_KEYS.types,types);
+  refs.typeModal.classList.add('hidden'); renderTaskSelectors();
+});
+
+/* ---------- Import / Export ---------- */
+refs.exportBtn.addEventListener('click', ()=>{
+  const data = { fields, tasks, types };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'agro-data.json';
+  a.click();
+});
+refs.importBtn.addEventListener('click', ()=> $('importFile').click());
+$('importFile').addEventListener('change', (ev)=>{
+  const f = ev.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      fields = data.fields || []; tasks = data.tasks || []; types = data.types || DEFAULT_TYPES.slice();
+      saveJSON(STORAGE_KEYS.fields,fields); saveJSON(STORAGE_KEYS.tasks,tasks); saveJSON(STORAGE_KEYS.types,types);
+      renderAll();
+      alert(t('Import successful','Εισαγωγή επιτυχής',lang));
+    }catch(e){ alert(t('Invalid JSON file','Άκυρο αρχείο JSON',lang)); }
+  };
+  reader.readAsText(f);
+});
+
+/* ---------- Weather & Time ---------- */
+async function updateWeatherAndTime(){
+  // time
+  const now = new Date();
+  refs.dateTime.textContent = now.toLocaleString(lang==='el'?'el-GR':'en-US', { dateStyle:'full', timeStyle:'short' });
+
+  // weather via Open-Meteo
+  try{
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current_weather=true`);
+    if(!res.ok) throw new Error('weather fetch failed');
+    const data = await res.json();
+    const cw = data.current_weather;
+    if(cw){
+      const wc = weatherInfoFromCode(cw.weathercode);
+      refs.weatherIcon.textContent = wc.icon;
+      refs.weatherDesc.textContent = (lang==='el'?wc.el:wc.en);
+      refs.weatherTemp.textContent = `${Math.round(cw.temperature)}°C`;
+    } else {
+      refs.weatherDesc.textContent = t('Weather unavailable','Καιρός μη διαθέσιμος',lang);
+      refs.weatherTemp.textContent = '';
+      refs.weatherIcon.textContent = '—';
+    }
+  }catch(err){
+    refs.weatherDesc.textContent = t('Weather unavailable','Καιρός μη διαθέσιμος',lang);
+    refs.weatherTemp.textContent = '';
+    refs.weatherIcon.textContent = '—';
+    console.error(err);
+  }
+}
+
+/* ---------- Helpers ---------- */
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+/* ---------- Init ---------- */
+function init(){
+  // set language from storage
+  lang = localStorage.getItem(STORAGE_KEYS.lang) || lang;
+  applyLang();
+  // initial render
+  renderAll();
+  // show saved page
+  showPage(currentPage);
+  // weather/time
+  updateWeatherAndTime();
+  setInterval(updateWeatherAndTime, 60*1000);
+}
+init();
+</script>
+</body>
+</html>
